@@ -216,6 +216,8 @@ The remaining Phase 2 work is divided into four workstreams. Each contributor sh
 
 ### Shared output contract
 
+The [MySQL setup and verification guide](database/README.md) includes the schema, Spark loader, and a query result from the group server.
+
 The analysis and database workstreams should agree on these fields before integration: `ticker`, `asset_type`, `first_date`, `last_date`, `first_close`, `last_close`, `return_pct`, `avg_volume`, and `trading_records`.
 
 The benchmarking workstream can begin with the existing loader. The report owner can create the report outline immediately, but each technical contributor is responsible for supplying screenshots, measured results, and a short explanation of their work.
