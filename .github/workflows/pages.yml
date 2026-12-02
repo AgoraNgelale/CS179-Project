@@ -1,0 +1,46 @@
+name: Deploy MarketScope
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Prepare dashboard
+        run: |
+          mkdir -p site/output/stock_performance
+          cp index.html benchmark_results.csv site/
+          cp output/stock_performance/part-*.csv site/output/stock_performance/
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+          files = list(Path('site/output/stock_performance').glob('part-*.csv'))
+          assert len(files) == 1, 'Expected one Spark CSV export'
+          with files[0].open() as f:
+              rows = csv.DictReader(f)
+              assert {'ticker','asset_type','return_pct','avg_volume','trading_records'} <= set(rows.fieldnames)
+              assert next(rows, None), 'Empty Spark export'
+          p = Path('site/index.html')
+          import re
+          p.write_text(re.sub(r'output/stock_performance/part-[^\x27]+\.csv', files[0].relative_to('site').as_posix(), p.read_text()))
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
