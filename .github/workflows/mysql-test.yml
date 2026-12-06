@@ -1,0 +1,35 @@
+name: MySQL integration test
+on:
+  push:
+    branches: [mysql-integration]
+  workflow_dispatch:
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      MYSQL_ROOT_PASSWORD: ci-root-test
+      MYSQL_PASSWORD: ci-app-test
+      SPARK_LOCAL_IP: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: pip install -r requirements.txt
+      - run: docker compose up -d --wait
+      - run: spark-submit --packages com.mysql:mysql-connector-j:8.4.0 database/load_jdbc.py
+      - run: spark-submit --packages com.mysql:mysql-connector-j:8.4.0 database/load_jdbc.py
+      - run: |
+          python - <<'PY'
+          import csv,io
+          from app import app
+          r=app.test_client().get('/api/performance.csv')
+          assert r.status_code==200
+          rows=list(csv.DictReader(io.StringIO(r.get_data(as_text=True))))
+          assert len(rows)==8507
+          assert sum(int(x['trading_records']) for x in rows)==17453243
+          PY
